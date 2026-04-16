@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Image Flip Tool</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-main: #333;
+            --border-color: #e0e0e0;
+            --transition: all 0.3s ease;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--text-main);
+        }
+
+        .main-container {
+            background: var(--card-bg);
+            width: 95%;
+            max-width: 1000px;
+            padding: 30px;
+            border-radius: 24px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.05);
+        }
+
+        h1 {
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 30px;
+            font-size: 24px;
+            font-weight: 700;
+            color: #1a1a1a;
+        }
+
+        /* Flex Layout for Left and Right sides */
+        .tool-grid {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 30px;
+            align-items: start;
+        }
+
+        /* Left Side: Controls */
+        .controls-side {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .upload-area {
+            border: 2px dashed #ccc;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+            background: #fafafa;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary-color);
+            background: #f0f7ff;
+        }
+
+        .upload-icon { font-size: 30px; display: block; margin-bottom: 10px; }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        button {
+            padding: 12px 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            background: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background: #f8f9fa;
+            border-color: var(--primary-color);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        .btn-download {
+            grid-column: span 2;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            margin-top: 10px;
+            padding: 15px;
+        }
+
+        .btn-download:hover {
+            background: #0056b3;
+            color: white;
+        }
+
+        .btn-download:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Right Side: Preview */
+        .preview-side {
+            background: #f9f9f9;
+            border-radius: 15px;
+            min-height: 400px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            position: relative;
+            /* Transparent background pattern */
+            background-image: linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%, #eee 100%), 
+                              linear-gradient(45deg, #eee 25%, white 25%, white 75%, #eee 75%, #eee 100%);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+        }
+
+        #previewImage {
+            max-width: 100%;
+            max-height: 500px;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            display: none;
+        }
+
+        .placeholder-text {
+            color: #888;
+            font-size: 16px;
+        }
+
+        #imageInput { display: none; }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .tool-grid {
+                grid-template-columns: 1fr;
+            }
+            .main-container { padding: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <h1>Image Flip & Mirror Tool</h1>
+    
+    <div class="tool-grid">
+        <!-- Left Side -->
+        <div class="controls-side">
+            <label for="imageInput" class="upload-area" id="dropZone">
+                <span class="upload-icon">📁</span>
+                <span id="fileStatus">Upload Image</span>
+                <input type="file" id="imageInput" accept="image/*">
+            </label>
+
+            <div class="btn-group">
+                <button onclick="flipImage('horizontal')">↔️ Flip Horizontal</button>
+                <button onclick="flipImage('vertical')">↕️ Flip Vertical</button>
+                <button onclick="resetImage()">🔄 Reset All</button>
+                <button onclick="rotateImage()">↻ Rotate 90°</button>
+                <button class="btn-download" id="downloadBtn" onclick="downloadImage()" disabled>
+                    📥 Download PNG (Transparent)
+                </button>
+            </div>
+        </div>
+
+        <!-- Right Side -->
+        <div class="preview-side">
+            <p class="placeholder-text" id="placeholder">Your image will appear here</p>
+            <img id="previewImage" src="" alt="Preview">
+        </div>
+    </div>
+</div>
+
+<script>
+    const imageInput = document.getElementById('imageInput');
+    const previewImage = document.getElementById('previewImage');
+    const placeholder = document.getElementById('placeholder');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const fileStatus = document.getElementById('fileStatus');
+
+    let scaleX = 1;
+    let scaleY = 1;
+    let rotation = 0;
+
+    // File Upload logic
+    imageInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                previewImage.src = event.target.result;
+                previewImage.style.display = 'block';
+                placeholder.style.display = 'none';
+                downloadBtn.disabled = false;
+                fileStatus.innerText = "Change Image";
+                resetImage();
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+
+    // Flip Function
+    function flipImage(dir) {
+        if (dir === 'horizontal') scaleX *= -1;
+        if (dir === 'vertical') scaleY *= -1;
+        applyStyles();
+    }
+
+    // Rotate Function
+    function rotateImage() {
+        rotation = (rotation + 90) % 360;
+        applyStyles();
+    }
+
+    function applyStyles() {
+        previewImage.style.transform = `scale(${scaleX}, ${scaleY}) rotate(${rotation}deg)`;
+    }
+
+    function resetImage() {
+        scaleX = 1;
+        scaleY = 1;
+        rotation = 0;
+        applyStyles();
+    }
+
+    // High Quality Download (Fixes Black Background Issue)
+    function downloadImage() {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        
+        img.onload = function() {
+            // Calculate canvas size based on rotation
+            if (rotation % 180 !== 0) {
+                canvas.width = img.height;
+                canvas.height = img.width;
+            } else {
+                canvas.width = img.width;
+                canvas.height = img.height;
+            }
+
+            // Important: Clear canvas for transparency (No Black Background)
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Move to center to perform transformations
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.scale(scaleX, scaleY);
+            ctx.rotate((rotation * Math.PI) / 180);
+            
+            // Draw image back from center
+            ctx.drawImage(img, -img.width / 2, -img.height / 2);
+
+            // Download as PNG
+            const link = document.createElement('a');
+            link.download = 'mirrored-image.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        };
+        img.src = previewImage.src;
+    }
+
+    // Drag & Drop
+    const dropZone = document.getElementById('dropZone');
+    dropZone.ondragover = (e) => { e.preventDefault(); dropZone.style.borderColor = '#007bff'; };
+    dropZone.ondragleave = () => { dropZone.style.borderColor = '#ccc'; };
+    dropZone.ondrop = (e) => {
+        e.preventDefault();
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+            imageInput.files = e.dataTransfer.files;
+            imageInput.dispatchEvent(new Event('change'));
+        }
+    };
+</script>
+
+</body>
+</html>
